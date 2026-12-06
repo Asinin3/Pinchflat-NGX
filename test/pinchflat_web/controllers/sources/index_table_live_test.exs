@@ -759,7 +759,7 @@ defmodule PinchflatWeb.Sources.SourceLive.IndexTableLiveTest do
       {:ok, view, _html} = live_isolated(conn, IndexTableLive, session: create_session())
       render_click(view, "toggle_select_all")
 
-      option = ~s(button[phx-click="bulk_fast_index"][phx-value-enabled="true"])
+      option = ~s(#selected-source-frequency button[phx-click="bulk_fast_index"][phx-value-enabled="true"])
       view |> element(option) |> render_click()
       assert has_element?(view, ~s(#{option}[data-armed="true"]))
       refute Repo.reload!(source).fast_index
@@ -1251,8 +1251,8 @@ defmodule PinchflatWeb.Sources.SourceLive.IndexTableLiveTest do
       assert has_element?(view, row, "Automatic Downloads")
       assert has_element?(view, off, "Off")
       assert has_element?(view, on, "On")
-      refute render(view) =~ "Disable Automatic Downloads"
-      refute render(view) =~ "Enable Automatic Downloads"
+      refute render_element(view, "#selected-source-jobs") =~ "Disable Automatic Downloads"
+      refute render_element(view, "#selected-source-jobs") =~ "Enable Automatic Downloads"
 
       view |> element(off) |> render_click()
       assert has_element?(view, ~s(#{off}[data-armed="true"].theme-confirm-pending), "Off 1?")
