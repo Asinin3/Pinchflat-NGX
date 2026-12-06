@@ -114,8 +114,10 @@ defmodule PinchflatWeb.CustomComponents.ButtonComponents do
 
   attr :align, :string,
     default: "end",
-    values: ["end", "start"],
-    doc: "end lines the menu up with the trigger's right edge; start opens it below the left edge"
+    values: ["end", "start", "center"],
+    doc: "end lines the menu up with the trigger's right edge, start with its left edge; center centres it on screen"
+
+  attr :gap, :integer, default: 8, doc: "the space in pixels between the trigger and the menu"
 
   attr :menu_class, :string, default: nil
 
@@ -346,6 +348,7 @@ defmodule PinchflatWeb.CustomComponents.ButtonComponents do
       :variant_class,
       :disabled,
       :align,
+      :gap,
       :trigger,
       :chevron_class,
       :chevron,
@@ -366,6 +369,7 @@ defmodule PinchflatWeb.CustomComponents.ButtonComponents do
   attr :variant_class, :string, default: nil
   attr :disabled, :boolean, default: false
   attr :align, :string, default: "end"
+  attr :gap, :integer, default: 8
   attr :trigger, :list, default: []
   attr :chevron_class, :string, default: nil
   attr :chevron, :boolean, default: true
@@ -379,17 +383,18 @@ defmodule PinchflatWeb.CustomComponents.ButtonComponents do
       x-bind:aria-expanded="dropdownOpen"
       x-on:click.prevent="
         const rect = $refs.trigger.getBoundingClientRect();
+        const gap = Number($refs.trigger.dataset.gap);
         const top = Math.max(8, (document.querySelector('header')?.getBoundingClientRect().bottom || 0) + 8);
-        const above = Math.max(0, rect.top - top - 8);
-        const below = Math.max(0, window.innerHeight - rect.bottom - 16);
-        const start = $refs.trigger.dataset.align === 'start';
-        const openUpwards = start ? below < 160 && above > below : above > below;
-        const side = start
-          ? { left: rect.left + 'px' }
-          : { right: (document.documentElement.clientWidth - rect.right) + 'px' };
+        const above = Math.max(0, rect.top - top - gap);
+        const below = Math.max(0, window.innerHeight - rect.bottom - gap - 8);
+        const align = $refs.trigger.dataset.align;
+        const openUpwards = align === 'end' ? above > below : below < 160 && above > below;
+        const side = align === 'end'
+          ? { right: (document.documentElement.clientWidth - rect.right) + 'px' }
+          : { left: rect.left + 'px' };
         menuStyle = openUpwards
-          ? { bottom: (window.innerHeight - rect.top + 8) + 'px', ...side, maxHeight: Math.min(480, above) + 'px' }
-          : { top: (rect.bottom + 8) + 'px', ...side, maxHeight: Math.min(480, below) + 'px' };
+          ? { bottom: (window.innerHeight - rect.top + gap) + 'px', ...side, maxHeight: Math.min(480, above) + 'px' }
+          : { top: (rect.bottom + gap) + 'px', ...side, maxHeight: Math.min(480, below) + 'px' };
         dropdownOpen = !dropdownOpen;
         const opened = menuStyle;
         requestAnimationFrame(() => {
@@ -398,7 +403,10 @@ defmodule PinchflatWeb.CustomComponents.ButtonComponents do
           if (menu.width === 0) return;
           const width = document.documentElement.clientWidth;
           const { left, right, ...rest } = menuStyle;
-          if (menu.left < 16) menuStyle = { ...rest, left: '16px' };
+          if (align === 'center') {
+            const centred = Math.min(width - 16 - menu.width, (width - menu.width) / 2);
+            menuStyle = { ...rest, left: Math.max(16, centred) + 'px' };
+          } else if (menu.left < 16) menuStyle = { ...rest, left: '16px' };
           else if (menu.right > width - 16) menuStyle = { ...rest, right: '16px' };
         });
       "
@@ -413,6 +421,7 @@ defmodule PinchflatWeb.CustomComponents.ButtonComponents do
       title={@title}
       disabled={@disabled}
       data-align={@align}
+      data-gap={@gap}
     >
       <%= cond do %>
         <% @trigger != [] -> %>

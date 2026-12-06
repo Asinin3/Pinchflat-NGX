@@ -765,7 +765,9 @@
   <div id="bulk-bar-downloads" class="flex">
     <.button_dropdown
       class="w-full"
-      align="start"
+      align="center"
+      gap={16}
+      menu_class="theme-bulk-bar-menu"
       aria_label="Downloads for the selected sources"
       disabled={MapSet.size(@selected_ids) == 0}
       trigger_class={["theme-bulk-bar-item", downloads_done && "text-theme-success"]}
@@ -832,6 +834,8 @@
   <div id="bulk-bar-more" class="flex">
     <.button_dropdown
       class="w-full"
+      gap={16}
+      menu_class="theme-bulk-bar-menu"
       aria_label="More actions for the selected sources"
       disabled={MapSet.size(@selected_ids) == 0}
       trigger_class={["theme-bulk-bar-item", @done_action == :profile && "text-theme-success"]}

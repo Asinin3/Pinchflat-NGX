@@ -577,6 +577,8 @@ defmodule PinchflatWeb.Sources.SourceLive.IndexTableLive do
       disabled={MapSet.size(@selected_ids) == 0}
       class={@bar && "w-full"}
       align={if @bar, do: "start", else: "end"}
+      gap={if @bar, do: 16, else: 8}
+      menu_class={if @bar, do: "theme-bulk-bar-menu"}
       trigger_class={["theme-bulk-bar-item", @done && "text-theme-success"]}
       chevron={false}
     >
@@ -752,7 +754,7 @@ defmodule PinchflatWeb.Sources.SourceLive.IndexTableLive do
         data-armed={to_string(armed_for?(@armed, action, @selected_ids))}
         aria-label={
           if armed_for?(@armed, action, @selected_ids),
-            do: "#{label} for #{@count} sources? Select again to confirm",
+            do: "#{label} for #{@count} #{if @count == 1, do: "source", else: "sources"}? Select again to confirm",
             else: "#{label} for the selected sources"
         }
       >

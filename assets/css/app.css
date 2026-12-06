@@ -599,6 +599,17 @@
     @apply flex min-h-13 w-full flex-col items-center justify-center gap-0.5 rounded-m3-sm px-0.5 py-1 text-[0.6875rem] leading-tight font-medium whitespace-nowrap text-theme-on-surface transition hover:bg-theme-surface-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-primary focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-theme-on-surface-muted disabled:opacity-45 aria-expanded:bg-theme-primary/15 aria-expanded:text-theme-primary;
   }
 
+  /* Taller rows in the toolbar's menus, so a tap is less likely to land on the wrong row or the toolbar. */
+  .theme-bulk-bar-menu {
+    @apply py-3;
+  }
+
+  .theme-bulk-bar-menu .theme-dropdown-option > a,
+  .theme-bulk-bar-menu .theme-dropdown-option > button,
+  .theme-bulk-bar-menu .theme-dropdown-option > form > button {
+    @apply min-h-12 py-3;
+  }
+
   /* The large Resume, Pause and Stop buttons the toolbar's Downloads item opens. */
   .theme-bulk-switch {
     @apply flex h-19 w-19 flex-col items-center justify-center gap-1 rounded-m3-md border border-theme-outline bg-theme-surface text-[0.6875rem] font-medium text-theme-on-surface-muted transition hover:border-theme-outline-strong hover:bg-theme-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-primary disabled:cursor-not-allowed disabled:opacity-50;
