@@ -1,22 +1,70 @@
-<div class="mb-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-  <h2 class="text-title-md2 font-bold text-theme-on-surface">Sources</h2>
+<div class="mb-6 flex items-center gap-2 md:gap-3">
+  <h2 class="min-w-0 flex-1 text-title-md2 font-bold text-theme-on-surface">Sources</h2>
 
-  <nav class="flex flex-wrap items-center gap-x-6 gap-y-3">
-    <.link href={~p"/sources/import"}>Import Sources</.link>
-    <.link href={opml_feed_url(@conn)} x-data="{ copied: false }" x-on:click={~s"
+  <nav class="flex shrink-0 items-center md:flex-wrap md:justify-end md:gap-x-6 md:gap-y-3">
+    <.link href={~p"/sources/import"} class="max-md:hidden">Import Sources</.link>
+    <.link
+      href={opml_feed_url(@conn)}
+      class="max-md:hidden"
+      x-data="{ copied: false }"
+      x-on:click={~s"
           $event.preventDefault();
           copyWithCallbacks(
             '#{opml_feed_url(@conn)}',
             () => copied = true,
             () => copied = false
           )
-        "}>
-      Copy OPML <span class="hidden sm:inline">Feed</span>
+        "}
+    >
+      Copy OPML Feed
       <span x-show="copied" x-transition.duration.150ms><.icon name="hero-check" class="ml-2 h-4 w-4" /></span>
     </.link>
-    {live_render(@conn, PinchflatWeb.Browse.BrowseLive, session: %{"quick_download_only" => true})}
+    <%!-- Closing Quick Download returns focus to the first of these that is showing: the phone menu or the button. --%>
+    <div id="sources-quick-download-return" class="contents">
+      <div id="sources-header-menu" class="mr-2 md:hidden">
+        <.button_dropdown
+          icon_name="hero-ellipsis-vertical-solid"
+          aria_label="More source actions"
+          variant="outline"
+        >
+          <:option>
+            <.link href={~p"/sources/import"}>
+              <.icon name="hero-arrow-up-tray" class="h-4 w-4" /> Import Sources
+            </.link>
+          </:option>
+          <:option>
+            <button
+              type="button"
+              x-data="{ copied: false }"
+              x-on:click={~s"
+                copyWithCallbacks(
+                  '#{opml_feed_url(@conn)}',
+                  () => copied = true,
+                  () => copied = false
+                )
+              "}
+            >
+              <.icon name="hero-rss" class="h-4 w-4" /> Copy OPML Feed
+              <span x-show="copied" x-cloak class="ml-auto text-theme-success">
+                <.icon name="hero-check" class="h-4 w-4" /><span class="sr-only">Copied</span>
+              </span>
+            </button>
+          </:option>
+          <:option>
+            <%!-- The Quick Download button itself is hidden on phones, but still opens the dialog. --%>
+            <button
+              type="button"
+              x-on:click="dropdownOpen = false; $refs.trigger.focus(); document.getElementById('sources-quick-download').click()"
+            >
+              <.icon name="hero-arrow-down-tray" class="h-4 w-4" /> Quick Download
+            </button>
+          </:option>
+        </.button_dropdown>
+      </div>
+      {live_render(@conn, PinchflatWeb.Browse.BrowseLive, session: %{"quick_download_only" => true})}
+    </div>
     <.button href={~p"/sources/new"} variant="primary">
-      <span class="font-bold mr-1.5 sm:mx-2">+</span> New <span class="hidden sm:inline pl-1">Source</span>
+      <span class="font-bold mr-1.5 md:mx-2">+</span> New <span class="hidden md:inline pl-1">Source</span>
     </.button>
   </nav>
 </div>

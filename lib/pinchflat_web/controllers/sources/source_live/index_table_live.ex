@@ -548,6 +548,221 @@ defmodule PinchflatWeb.Sources.SourceLive.IndexTableLive do
     """
   end
 
+  defp bulk_switches, do: @bulk_switches
+
+  attr :armed, :any, required: true
+  attr :done_action, :any, required: true
+  attr :selected_ids, :any, required: true
+  attr :bar, :boolean, default: false, doc: "an icon-over-label trigger for the phone toolbar instead of a chip"
+  attr :fast_index_available, :boolean, required: true
+
+  # Index frequency and Fast Indexing for the selection, as a chip or a phone toolbar item.
+  defp bulk_frequency_menu(assigns) do
+    assigns = assign(assigns, :done, assigns.done_action in [:frequency, :fast_index])
+
+    ~H"""
+    <.button_dropdown
+      text={
+        case @done_action do
+          :frequency -> "Frequency Changed"
+          :fast_index -> "Fast Indexing Changed"
+          _ -> "Index Frequency"
+        end
+      }
+      text_class={if @done, do: "", else: "max-sm:sr-only"}
+      leading_icon="hero-clock"
+      aria_label="Index frequency for the selected sources"
+      variant={if @done, do: "success", else: "outline"}
+      size="compact"
+      disabled={MapSet.size(@selected_ids) == 0}
+      class={@bar && "w-full"}
+      align={if @bar, do: "start", else: "end"}
+      trigger_class={["theme-bulk-bar-item", @done && "text-theme-success"]}
+      chevron={false}
+    >
+      <:trigger :if={@bar}>
+        <.icon name={if @done, do: "hero-check", else: "hero-clock"} class="h-6 w-6" />
+        <span>{if @done, do: "Changed", else: "Frequency"}</span>
+      </:trigger>
+      <:option :for={{label, minutes} <- SourceHTML.friendly_index_frequencies()}>
+        <button
+          type="button"
+          phx-click="bulk_frequency"
+          phx-value-minutes={minutes}
+          data-armed={to_string(armed_for?(@armed, {:frequency, to_string(minutes)}, @selected_ids))}
+          x-on:click="if ($el.dataset.armed === 'true') dropdownOpen = false"
+          class={armed_for?(@armed, {:frequency, to_string(minutes)}, @selected_ids) && "theme-status-warning"}
+        >
+          {if armed_for?(@armed, {:frequency, to_string(minutes)}, @selected_ids),
+            do: "Use #{label} for #{MapSet.size(@selected_ids)}?",
+            else: label}
+        </button>
+      </:option>
+
+      <:option :for={enabled <- [true, false]} :if={@fast_index_available}>
+        <button
+          type="button"
+          phx-click="bulk_fast_index"
+          phx-value-enabled={to_string(enabled)}
+          data-armed={to_string(armed_for?(@armed, {:fast_index, enabled}, @selected_ids))}
+          x-on:click="if ($el.dataset.armed === 'true') dropdownOpen = false"
+          class={armed_for?(@armed, {:fast_index, enabled}, @selected_ids) && "theme-status-warning"}
+        >
+          {if enabled, do: "Enable Fast Indexing", else: "Disable Fast Indexing"}
+          <span :if={armed_for?(@armed, {:fast_index, enabled}, @selected_ids)}>
+            for {MapSet.size(@selected_ids)}?
+          </span>
+        </button>
+      </:option>
+    </.button_dropdown>
+    """
+  end
+
+  attr :profile, :map, required: true
+  attr :armed, :any, required: true
+  attr :selected_ids, :any, required: true
+
+  # One media profile in a selection menu; the first click asks to confirm.
+  defp bulk_profile_button(assigns) do
+    armed? = armed_for?(assigns.armed, {:profile, to_string(assigns.profile.id)}, assigns.selected_ids)
+    assigns = assign(assigns, :armed?, armed?)
+
+    ~H"""
+    <button
+      type="button"
+      phx-click="bulk_profile"
+      phx-value-profile_id={@profile.id}
+      data-armed={to_string(@armed?)}
+      x-on:click="if ($el.dataset.armed === 'true') dropdownOpen = false"
+      class={@armed? && "theme-status-warning"}
+    >
+      <span class="min-w-0 truncate">
+        {if @armed?, do: "Use #{@profile.name} for #{MapSet.size(@selected_ids)}?", else: @profile.name}
+      </span>
+    </button>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :selected_ids, :any, required: true
+  attr :return_to, :string, required: true
+  attr :timezone, :string, required: true
+
+  # The download cutoff form for the selection. Applying posts to a page that confirms any cleanup first.
+  defp bulk_cutoff_form(assigns) do
+    ~H"""
+    <.form
+      for={%{}}
+      id={@id}
+      action={~p"/sources/cutoff/apply_now"}
+      method="post"
+      class="w-72 max-w-full px-4 pb-2 text-left"
+    >
+      <input type="hidden" name="return_to" value={@return_to} />
+      <input :for={id <- Enum.sort(@selected_ids)} type="hidden" name="source_ids[]" value={id} />
+      <div class="space-y-3">
+        <.cutoff_fields
+          id_base={@id}
+          date_name="cutoff_date"
+          days_name="cutoff_days"
+          mode="date"
+          timezone={@timezone}
+        />
+        <p class="text-xs text-theme-on-surface-muted">
+          If downloaded media would become eligible for cleanup, you'll see the counts and confirm first.
+        </p>
+        <.button type="submit" size="compact" class="w-full" disabled={MapSet.size(@selected_ids) == 0}>
+          Apply
+        </.button>
+      </div>
+    </.form>
+    """
+  end
+
+  attr :armed, :any, required: true
+  attr :done_action, :any, required: true
+  attr :selected_ids, :any, required: true
+  attr :job_running, :any, required: true
+
+  # The selection's More actions: queued jobs, Reconcile Files for a single source, and automatic downloads.
+  defp bulk_more_items(assigns) do
+    ~H"""
+    <div :for={{name, job, label} <- bulk_jobs()} class="theme-dropdown-option">
+      <button
+        type="button"
+        phx-click="bulk_job"
+        phx-value-action={name}
+        disabled={not is_nil(@job_running)}
+        data-armed={to_string(armed_for?(@armed, {:job, job}, @selected_ids))}
+        x-on:click="if ($el.dataset.armed === 'true') dropdownOpen = false"
+        class={[
+          "disabled:cursor-not-allowed disabled:opacity-60",
+          armed_for?(@armed, {:job, job}, @selected_ids) && "theme-status-warning"
+        ]}
+      >
+        {if armed_for?(@armed, {:job, job}, @selected_ids),
+          do: "#{label} for #{MapSet.size(@selected_ids)}?",
+          else: label}
+      </button>
+    </div>
+    <%!-- Reconciliation plans cover one source or the whole library. --%>
+    <div :if={MapSet.size(@selected_ids) == 1} class="theme-dropdown-option">
+      <.link href={~p"/reconciliation?#{[source_id: Enum.at(@selected_ids, 0)]}"}>Reconcile Files</.link>
+    </div>
+    <div class="my-1 h-px w-full bg-theme-outline/70"></div>
+    <.automatic_downloads_row armed={@armed} done_action={@done_action} selected_ids={@selected_ids} />
+    """
+  end
+
+  attr :armed, :any, required: true
+  attr :done_action, :any, required: true
+  attr :selected_ids, :any, required: true
+
+  # Separate On and Off buttons rather than a switch, because the selected sources can be a mix of both.
+  defp automatic_downloads_row(assigns) do
+    assigns =
+      assign(assigns,
+        count: MapSet.size(assigns.selected_ids),
+        choices: [{:resume, "On", "Turn automatic downloads on"}, {:pause, "Off", "Turn automatic downloads off"}]
+      )
+
+    ~H"""
+    <div
+      role="group"
+      aria-label="Automatic downloads for the selected sources"
+      class="flex min-h-12 items-center gap-2 py-1 pr-2 pl-4 text-sm font-medium text-theme-on-surface-muted"
+    >
+      <.icon name="hero-bolt-solid" class="h-4 w-4 shrink-0" />
+      <span class="mr-auto whitespace-nowrap">Automatic Downloads</span>
+      <.button
+        :for={{action, text, label} <- @choices}
+        type="button"
+        variant="outline"
+        size="compact"
+        class={[
+          "min-w-13 gap-1",
+          cond do
+            armed_for?(@armed, action, @selected_ids) -> "theme-confirm-pending"
+            @done_action == action -> "theme-confirm-done"
+            true -> nil
+          end
+        ]}
+        phx-click="bulk_action"
+        phx-value-action={action}
+        data-armed={to_string(armed_for?(@armed, action, @selected_ids))}
+        aria-label={
+          if armed_for?(@armed, action, @selected_ids),
+            do: "#{label} for #{@count} sources? Select again to confirm",
+            else: "#{label} for the selected sources"
+        }
+      >
+        <.icon :if={@done_action == action} name="hero-check" class="h-4 w-4" />
+        {if armed_for?(@armed, action, @selected_ids), do: "#{text} #{@count}?", else: text}
+      </.button>
+    </div>
+    """
+  end
+
   attr :source, :map, required: true
   attr :media_profiles, :list, required: true
   attr :text_class, :string, default: "max-w-48 truncate"

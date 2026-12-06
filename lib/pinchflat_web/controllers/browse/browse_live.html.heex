@@ -8,6 +8,7 @@
     id={@paste_trigger_id}
     type="button"
     variant="outline"
+    class="max-md:hidden"
     phx-click={JS.push_focus() |> JS.push("open_paste_url_modal")}
   >
     <.icon name="hero-arrow-down-tray" class="mr-2 h-4 w-4" /> Quick Download
@@ -717,7 +718,11 @@
   <%= if @paste_url_modal_open? do %>
     <div
       id="paste-url-overlay"
-      phx-remove={JS.focus(to: "##{@paste_trigger_id}")}
+      phx-remove={
+        if @quick_download_only?,
+          do: JS.focus_first(to: "#sources-quick-download-return"),
+          else: JS.focus(to: "##{@paste_trigger_id}")
+      }
       class="fixed inset-0 z-10000 flex items-center justify-center bg-theme-scrim/80 p-4"
     >
       <.focus_wrap

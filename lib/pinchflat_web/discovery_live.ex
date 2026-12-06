@@ -210,7 +210,7 @@ defmodule PinchflatWeb.DiscoveryLive do
 
         <p class="mt-4 text-sm text-theme-on-surface-muted">
           Scheduled discovery is controlled in <.link
-            href={~p"/settings"}
+            href={~p"/settings#settings-discovery"}
             class="font-medium text-theme-primary hover:underline"
           >Settings</.link>.
           Manual scans remain available when scheduled scans are disabled.

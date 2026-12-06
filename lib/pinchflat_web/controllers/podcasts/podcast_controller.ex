@@ -99,8 +99,11 @@ defmodule PinchflatWeb.Podcasts.PodcastController do
         send_resp(conn, 404, "Image not found")
 
       {:ok, filepath} ->
+        # The source list reloads on every tab switch; caching keeps its posters on screen meanwhile.
+        # An hour also bounds how long the first downloaded thumbnail, used when there is no poster, stays stale.
         conn
         |> put_resp_content_type(MIME.from_path(filepath))
+        |> put_resp_header("cache-control", "private, max-age=3600")
         |> send_file(200, filepath)
     end
   end

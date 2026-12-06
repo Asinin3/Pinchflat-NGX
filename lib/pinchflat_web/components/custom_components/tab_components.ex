@@ -61,6 +61,11 @@ defmodule PinchflatWeb.CustomComponents.TabComponents do
             rememberScroll(event) {
               const link = event.target.closest('a[href]');
               if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+              // The open tab is already showing, so selecting it again would only reload the page.
+              if (link.getAttribute('aria-current') === 'page') {
+                event.preventDefault();
+                return;
+              }
               const url = new URL(link.href);
               const current = this.scroller().scrollTop;
               // Carry the requested position across a shorter tab until the reader scrolls.

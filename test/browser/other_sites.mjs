@@ -145,6 +145,13 @@ for (const width of [320, 390, 768, 1440]) {
 
   await page.open(new URL('/sources', base).href)
   await page.wait(200)
+  // Below 768px Quick Download sits in the header's menu.
+  const phone = width < 768
+  const returnFocus = phone ? 'sources-header-menu' : 'sources-quick-download'
+  if (phone) {
+    await click('More source actions')
+    await page.wait(150)
+  }
   await click('Quick Download')
   await page.wait(200)
   assert(await page.eval(() => location.pathname === '/sources'), 'Quick Download navigated away')
@@ -165,9 +172,10 @@ for (const width of [320, 390, 768, 1440]) {
   await page.wait(250)
   assert(
     await page.eval(
-      () =>
-        !document.querySelector('#paste-url-dialog') &&
-        document.activeElement.id === 'sources-quick-download'
+      new Function(`
+        return !document.querySelector('#paste-url-dialog') &&
+          document.activeElement.closest('#${returnFocus}') !== null
+      `)
     ),
     'Popup did not close or return focus'
   )

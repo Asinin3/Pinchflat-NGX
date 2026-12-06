@@ -180,6 +180,24 @@ defmodule PinchflatWeb.SourceControllerTest do
       refute html =~ ~s(href="/browse?paste=1")
     end
 
+    test "moves the header's secondary actions into a menu on phones", %{conn: conn} do
+      html = conn |> get(~p"/sources") |> html_response(200)
+      document = LazyHTML.from_document(html)
+
+      menu = LazyHTML.query(document, ~s(#sources-quick-download-return #sources-header-menu[class~="md:hidden"]))
+      trigger = LazyHTML.query(menu, ~s(button[aria-label="More source actions"]))
+      assert LazyHTML.attribute(trigger, "x-ref") == ["trigger"]
+      assert LazyHTML.attribute(LazyHTML.query(menu, "a"), "href") == ["/sources/import"]
+
+      for label <- ["Import Sources", "Copy OPML Feed", "Quick Download"] do
+        assert LazyHTML.text(menu) =~ label
+      end
+
+      # The full-size header actions only show from md up.
+      assert Enum.count(LazyHTML.query(document, ~s(nav > a[class~="max-md:hidden"][href="/sources/import"]))) == 1
+      assert Enum.count(LazyHTML.query(document, ~s(#sources-quick-download[class~="max-md:hidden"]))) == 1
+    end
+
     test "returns 200 when a source has stored metadata", %{conn: conn} do
       source_with_metadata(%{custom_name: "Indexed Source"})
 

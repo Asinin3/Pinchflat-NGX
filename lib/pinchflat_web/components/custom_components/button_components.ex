@@ -122,6 +122,11 @@ defmodule PinchflatWeb.CustomComponents.ButtonComponents do
   slot :option, required: true
   slot :trigger, doc: "content for a compact chip trigger, such as a value in a table cell, instead of a button"
   attr :chevron_class, :string, default: nil, doc: "classes for a chip trigger's chevron, such as hiding it when narrow"
+  attr :chevron, :boolean, default: true, doc: "false leaves the chevron off a `trigger` slot"
+
+  attr :trigger_class, :any,
+    default: "theme-chip-trigger",
+    doc: "the class for a `trigger` slot's button, such as a bottom toolbar item"
 
   def button_dropdown(assigns) do
     size_class = button_size_class(assigns.size)
@@ -342,7 +347,9 @@ defmodule PinchflatWeb.CustomComponents.ButtonComponents do
       :disabled,
       :align,
       :trigger,
-      :chevron_class
+      :chevron_class,
+      :chevron,
+      :trigger_class
     ])
   end
 
@@ -361,6 +368,8 @@ defmodule PinchflatWeb.CustomComponents.ButtonComponents do
   attr :align, :string, default: "end"
   attr :trigger, :list, default: []
   attr :chevron_class, :string, default: nil
+  attr :chevron, :boolean, default: true
+  attr :trigger_class, :any, default: "theme-chip-trigger"
 
   defp dropdown_trigger(assigns) do
     ~H"""
@@ -395,7 +404,7 @@ defmodule PinchflatWeb.CustomComponents.ButtonComponents do
       "
       class={
         cond do
-          @trigger != [] -> "theme-chip-trigger"
+          @trigger != [] -> @trigger_class
           @icon_name -> ["theme-icon-button", @variant_class]
           true -> ["theme-button", compact_gap(@size_class), @size_class, @variant_class]
         end
@@ -409,6 +418,7 @@ defmodule PinchflatWeb.CustomComponents.ButtonComponents do
         <% @trigger != [] -> %>
           {render_slot(@trigger)}
           <CoreComponents.icon
+            :if={@chevron}
             name="hero-chevron-down"
             class={"h-3.5 w-3.5 shrink-0 opacity-70 transition-transform #{@chevron_class}"}
             x-bind:class="dropdownOpen && 'rotate-180'"

@@ -63,7 +63,7 @@
           role="group"
           aria-label="Actions for selected sources"
           data-selected-count={MapSet.size(@selected_ids)}
-          class="ml-auto flex flex-wrap items-center justify-end gap-2"
+          class="ml-auto flex flex-wrap items-center justify-end gap-2 max-md:hidden"
         >
           <.button
             id="source-selection-toggle"
@@ -97,71 +97,18 @@
               disabled={MapSet.size(@selected_ids) == 0}
             >
               <:option :for={profile <- @media_profiles}>
-                <button
-                  type="button"
-                  phx-click="bulk_profile"
-                  phx-value-profile_id={profile.id}
-                  data-armed={to_string(armed_for?(@armed, {:profile, to_string(profile.id)}, @selected_ids))}
-                  x-on:click="if ($el.dataset.armed === 'true') dropdownOpen = false"
-                  class={armed_for?(@armed, {:profile, to_string(profile.id)}, @selected_ids) && "theme-status-warning"}
-                >
-                  <span class="min-w-0 truncate">
-                    {if armed_for?(@armed, {:profile, to_string(profile.id)}, @selected_ids),
-                      do: "Use #{profile.name} for #{MapSet.size(@selected_ids)}?",
-                      else: profile.name}
-                  </span>
-                </button>
+                <.bulk_profile_button profile={profile} armed={@armed} selected_ids={@selected_ids} />
               </:option>
             </.button_dropdown>
           </div>
 
           <div :if={@source_type != :videos} id="selected-source-frequency">
-            <.button_dropdown
-              text={
-                case @done_action do
-                  :frequency -> "Frequency Changed"
-                  :fast_index -> "Fast Indexing Changed"
-                  _ -> "Index Frequency"
-                end
-              }
-              text_class={if @done_action in [:frequency, :fast_index], do: "", else: "max-sm:sr-only"}
-              leading_icon="hero-clock"
-              aria_label="Index frequency for the selected sources"
-              variant={if @done_action in [:frequency, :fast_index], do: "success", else: "outline"}
-              size="compact"
-              disabled={MapSet.size(@selected_ids) == 0}
-            >
-              <:option :for={{label, minutes} <- SourceHTML.friendly_index_frequencies()}>
-                <button
-                  type="button"
-                  phx-click="bulk_frequency"
-                  phx-value-minutes={minutes}
-                  data-armed={to_string(armed_for?(@armed, {:frequency, to_string(minutes)}, @selected_ids))}
-                  x-on:click="if ($el.dataset.armed === 'true') dropdownOpen = false"
-                  class={armed_for?(@armed, {:frequency, to_string(minutes)}, @selected_ids) && "theme-status-warning"}
-                >
-                  {if armed_for?(@armed, {:frequency, to_string(minutes)}, @selected_ids),
-                    do: "Use #{label} for #{MapSet.size(@selected_ids)}?",
-                    else: label}
-                </button>
-              </:option>
-
-              <:option :for={enabled <- [true, false]} :if={@fast_index_available}>
-                <button
-                  type="button"
-                  phx-click="bulk_fast_index"
-                  phx-value-enabled={to_string(enabled)}
-                  data-armed={to_string(armed_for?(@armed, {:fast_index, enabled}, @selected_ids))}
-                  x-on:click="if ($el.dataset.armed === 'true') dropdownOpen = false"
-                  class={armed_for?(@armed, {:fast_index, enabled}, @selected_ids) && "theme-status-warning"}
-                >
-                  {if enabled, do: "Enable Fast Indexing", else: "Disable Fast Indexing"}
-                  <span :if={armed_for?(@armed, {:fast_index, enabled}, @selected_ids)}>
-                    for {MapSet.size(@selected_ids)}?
-                  </span>
-                </button>
-              </:option>
-            </.button_dropdown>
+            <.bulk_frequency_menu
+              armed={@armed}
+              done_action={@done_action}
+              selected_ids={@selected_ids}
+              fast_index_available={@fast_index_available}
+            />
           </div>
 
           <div :if={@source_type != :videos} id="selected-source-cutoff-menu">
@@ -179,31 +126,12 @@
               disabled={MapSet.size(@selected_ids) == 0}
             >
               <:option>
-                <.form
-                  for={%{}}
+                <.bulk_cutoff_form
                   id="selected-source-cutoff"
-                  action={~p"/sources/cutoff/apply_now"}
-                  method="post"
-                  class="w-72 px-4 pb-2 text-left"
-                >
-                  <input type="hidden" name="return_to" value={@return_to} />
-                  <input :for={id <- Enum.sort(@selected_ids)} type="hidden" name="source_ids[]" value={id} />
-                  <div class="space-y-3">
-                    <.cutoff_fields
-                      id_base="selected-source-cutoff"
-                      date_name="cutoff_date"
-                      days_name="cutoff_days"
-                      mode="date"
-                      timezone={@timezone}
-                    />
-                    <p class="text-xs text-theme-on-surface-muted">
-                      If downloaded media would become eligible for cleanup, you'll see the counts and confirm first.
-                    </p>
-                    <.button type="submit" size="compact" class="w-full" disabled={MapSet.size(@selected_ids) == 0}>
-                      Apply
-                    </.button>
-                  </div>
-                </.form>
+                  selected_ids={@selected_ids}
+                  return_to={@return_to}
+                  timezone={@timezone}
+                />
               </:option>
             </.button_dropdown>
           </div>
@@ -260,59 +188,13 @@
               size="compact"
               disabled={MapSet.size(@selected_ids) == 0 or not is_nil(@job_running)}
             >
-              <:option :for={{name, job, label} <- bulk_jobs()}>
-                <button
-                  type="button"
-                  phx-click="bulk_job"
-                  phx-value-action={name}
-                  data-armed={to_string(armed_for?(@armed, {:job, job}, @selected_ids))}
-                  x-on:click="if ($el.dataset.armed === 'true') dropdownOpen = false"
-                  class={armed_for?(@armed, {:job, job}, @selected_ids) && "theme-status-warning"}
-                >
-                  {if armed_for?(@armed, {:job, job}, @selected_ids),
-                    do: "#{label} for #{MapSet.size(@selected_ids)}?",
-                    else: label}
-                </button>
-              </:option>
               <:option>
-                <%!-- Reconciliation plans cover one source or the whole library. --%>
-                <.link
-                  :if={MapSet.size(@selected_ids) == 1}
-                  href={~p"/reconciliation?#{[source_id: Enum.at(@selected_ids, 0)]}"}
-                >
-                  Reconcile Files
-                </.link>
-                <button
-                  :if={MapSet.size(@selected_ids) != 1}
-                  type="button"
-                  disabled
-                  class="flex-col items-start! gap-0! disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  Reconcile Files <span class="text-xs font-normal">One source at a time</span>
-                </button>
-              </:option>
-              <:option>
-                <div class="h-px w-full bg-theme-outline/70"></div>
-              </:option>
-              <:option :for={
-                {action, icon, label} <- [
-                  {:pause, "hero-bolt-slash-solid", "Disable Automatic Downloads"},
-                  {:resume, "hero-bolt-solid", "Enable Automatic Downloads"}
-                ]
-              }>
-                <button
-                  type="button"
-                  phx-click="bulk_action"
-                  phx-value-action={action}
-                  data-armed={to_string(armed_for?(@armed, action, @selected_ids))}
-                  x-on:click="if ($el.dataset.armed === 'true') dropdownOpen = false"
-                  class={armed_for?(@armed, action, @selected_ids) && "theme-status-warning"}
-                >
-                  <.icon name={icon} class="h-4 w-4" />
-                  {if armed_for?(@armed, action, @selected_ids),
-                    do: "#{label} for #{MapSet.size(@selected_ids)}?",
-                    else: label}
-                </button>
+                <.bulk_more_items
+                  armed={@armed}
+                  done_action={@done_action}
+                  selected_ids={@selected_ids}
+                  job_running={@job_running}
+                />
               </:option>
             </.button_dropdown>
           </div>
@@ -635,11 +517,14 @@
 
           <div class="pointer-events-none relative z-10 flex h-full flex-col">
             <div
-              x-data="{ image_loaded: false }"
+              x-data="{ image_failed: false }"
               class="relative aspect-[16/10] rounded-t-m3-md bg-theme-surface-4"
             >
+              <%!-- The artwork stays on screen while it loads, so a reload keeps showing the cached image;
+                   the initials only replace it when it fails. --%>
               <div
-                x-show="!image_loaded"
+                x-show="image_failed"
+                x-cloak
                 class="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-t-m3-md bg-theme-primary-container/30 p-4 text-center text-theme-on-primary-container"
                 data-artwork-fallback
               >
@@ -653,10 +538,10 @@
                 src={source_poster_url(source)}
                 alt={"Artwork for #{source.custom_name}"}
                 class="pointer-events-none absolute inset-0 h-full w-full rounded-t-m3-md object-cover"
-                x-show="image_loaded"
-                x-init="image_loaded = $el.complete && $el.naturalWidth > 0"
-                x-on:load="image_loaded = true"
-                x-on:error="image_loaded = false"
+                x-show="!image_failed"
+                x-init="image_failed = $el.complete && $el.naturalWidth === 0"
+                x-on:load="image_failed = false"
+                x-on:error="image_failed = true"
               />
 
               <button
@@ -835,3 +720,199 @@
     />
   </:tab_append>
 </.tabbed_layout>
+
+<%!-- Below md the selection actions sit in a toolbar held at the bottom of the screen. Outside the tabs,
+     whose scrolling wrapper would otherwise hold it in place. --%>
+<div
+  :if={@tab_record_count > 0 or @search_term != nil}
+  id="source-bulk-bar"
+  role="group"
+  aria-label="Actions for selected sources"
+  data-bulk-bar
+  class={[
+    "theme-bulk-bar -mx-5 -mb-5 mt-4 rounded-b-m3-lg sm:-mx-7.5 md:hidden",
+    if(@source_type == :videos,
+      do: "grid-cols-[repeat(3,minmax(0,1fr))_2.5rem]",
+      else: "grid-cols-[repeat(4,minmax(0,1fr))_2.5rem]"
+    )
+  ]}
+>
+  <button
+    id="bulk-bar-select"
+    type="button"
+    class={["theme-bulk-bar-item", MapSet.size(@selected_ids) > 0 && "text-theme-primary"]}
+    aria-pressed={to_string(MapSet.size(@selected_ids) > 0)}
+    aria-label={selection_toggle_label(@selected_ids, @total_record_count)}
+    disabled={@sources == []}
+    phx-click="toggle_selection"
+  >
+    <span class="relative inline-flex">
+      <.icon
+        name={if MapSet.size(@selected_ids) > 0, do: "hero-x-mark", else: "hero-check-circle"}
+        class="h-6 w-6"
+      />
+      <span
+        :if={MapSet.size(@selected_ids) > 0}
+        class="absolute -top-1.5 left-4 min-w-4.5 rounded-full bg-theme-primary px-1 text-center text-[0.625rem] leading-4.5 font-semibold text-theme-on-primary"
+      >
+        {MapSet.size(@selected_ids)}
+      </span>
+    </span>
+    <span>{if MapSet.size(@selected_ids) > 0, do: "Clear", else: "Select"}</span>
+  </button>
+
+  <% downloads_done = List.keyfind(bulk_switches(), @done_action, 0) %>
+  <div id="bulk-bar-downloads" class="flex">
+    <.button_dropdown
+      class="w-full"
+      align="start"
+      aria_label="Downloads for the selected sources"
+      disabled={MapSet.size(@selected_ids) == 0}
+      trigger_class={["theme-bulk-bar-item", downloads_done && "text-theme-success"]}
+      chevron={false}
+    >
+      <:trigger>
+        <.icon name={if downloads_done, do: "hero-check", else: "hero-arrow-down-tray"} class="h-6 w-6" />
+        <span>{if downloads_done, do: elem(downloads_done, 3), else: "Downloads"}</span>
+      </:trigger>
+      <:option>
+        <div role="group" aria-label="Downloads for the selected sources" class="flex gap-2 px-2 py-0.5">
+          <button
+            :for={{action, icon, label, done_label, tip} <- bulk_switches()}
+            id={"bulk-bar-#{action}"}
+            type="button"
+            class={[
+              "theme-bulk-switch",
+              cond do
+                armed_for?(@armed, action, @selected_ids) -> "theme-confirm-pending"
+                @done_action == action -> "theme-confirm-done"
+                true -> nil
+              end
+            ]}
+            phx-click="bulk_action"
+            phx-value-action={action}
+            data-armed={to_string(armed_for?(@armed, action, @selected_ids))}
+            aria-label={tip}
+          >
+            <.icon name={if @done_action == action, do: "hero-check", else: icon} class="h-7 w-7" />
+            <span>
+              {cond do
+                armed_for?(@armed, action, @selected_ids) -> "#{label} #{MapSet.size(@selected_ids)}?"
+                @done_action == action -> done_label
+                true -> label
+              end}
+            </span>
+          </button>
+        </div>
+      </:option>
+    </.button_dropdown>
+  </div>
+
+  <div :if={@source_type != :videos} id="bulk-bar-frequency" class="flex">
+    <.bulk_frequency_menu
+      bar
+      armed={@armed}
+      done_action={@done_action}
+      selected_ids={@selected_ids}
+      fast_index_available={@fast_index_available}
+    />
+  </div>
+
+  <button
+    id="bulk-bar-delete"
+    type="button"
+    class="theme-bulk-bar-item enabled:text-theme-error"
+    disabled={MapSet.size(@selected_ids) == 0}
+    phx-click={JS.push("confirm_delete") |> show_modal("delete-selected-sources-modal")}
+  >
+    <.icon name="hero-trash" class="h-6 w-6" />
+    <span>Delete</span>
+  </button>
+
+  <div id="bulk-bar-more" class="flex">
+    <.button_dropdown
+      class="w-full"
+      aria_label="More actions for the selected sources"
+      disabled={MapSet.size(@selected_ids) == 0}
+      trigger_class={["theme-bulk-bar-item", @done_action == :profile && "text-theme-success"]}
+      chevron={false}
+    >
+      <:trigger>
+        <.icon
+          name={if @done_action == :profile, do: "hero-check", else: "hero-ellipsis-vertical-solid"}
+          class="h-6 w-6"
+        />
+        <span>More</span>
+      </:trigger>
+      <:option>
+        <%!-- Media Profile and Download Cutoff open as panels inside the menu; Back returns to the list. --%>
+        <div x-data="{ panel: null }" x-effect="if (!dropdownOpen) panel = null" class="w-72 max-w-full">
+          <div x-show="panel === null">
+            <div class="theme-dropdown-option">
+              <button
+                type="button"
+                x-ref="profileEntry"
+                x-on:click="panel = 'profile'; $nextTick(() => $refs.profileBack.focus())"
+              >
+                Media Profile <.icon name="hero-chevron-right" class="ml-auto h-4 w-4" />
+              </button>
+            </div>
+            <div :if={@source_type != :videos} class="theme-dropdown-option">
+              <button
+                type="button"
+                x-ref="cutoffEntry"
+                x-on:click="panel = 'cutoff'; $nextTick(() => $refs.cutoffBack.focus())"
+              >
+                Download Cutoff <.icon name="hero-chevron-right" class="ml-auto h-4 w-4" />
+              </button>
+            </div>
+            <div class="my-1 h-px w-full bg-theme-outline/70"></div>
+            <.bulk_more_items
+              armed={@armed}
+              done_action={@done_action}
+              selected_ids={@selected_ids}
+              job_running={@job_running}
+            />
+          </div>
+
+          <div x-show="panel === 'profile'" x-cloak>
+            <div class="theme-dropdown-option">
+              <button
+                type="button"
+                x-ref="profileBack"
+                class="text-theme-on-surface!"
+                x-on:click="panel = null; $nextTick(() => $refs.profileEntry.focus())"
+              >
+                <.icon name="hero-chevron-left" class="h-4 w-4" /> Media Profile
+              </button>
+            </div>
+            <div class="my-1 h-px w-full bg-theme-outline/70"></div>
+            <div :for={profile <- @media_profiles} class="theme-dropdown-option">
+              <.bulk_profile_button profile={profile} armed={@armed} selected_ids={@selected_ids} />
+            </div>
+          </div>
+
+          <div :if={@source_type != :videos} x-show="panel === 'cutoff'" x-cloak>
+            <div class="theme-dropdown-option">
+              <button
+                type="button"
+                x-ref="cutoffBack"
+                class="text-theme-on-surface!"
+                x-on:click="panel = null; $nextTick(() => $refs.cutoffEntry.focus())"
+              >
+                <.icon name="hero-chevron-left" class="h-4 w-4" /> Download Cutoff
+              </button>
+            </div>
+            <div class="my-1 h-px w-full bg-theme-outline/70"></div>
+            <.bulk_cutoff_form
+              id="bulk-bar-cutoff"
+              selected_ids={@selected_ids}
+              return_to={@return_to}
+              timezone={@timezone}
+            />
+          </div>
+        </div>
+      </:option>
+    </.button_dropdown>
+  </div>
+</div>

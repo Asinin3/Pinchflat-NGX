@@ -227,17 +227,25 @@ defmodule PinchflatWeb.Sources.SourceLive.IndexTableLiveTest do
   end
 
   describe "poster-grid artwork" do
-    test "shows artwork that finished loading before the page script started", %{conn: conn} do
+    test "keeps artwork on screen while it loads and only falls back when it fails", %{conn: conn} do
       source = source_fixture(custom_name: "Cached artwork")
       session = Map.put(create_session(), "initial_view_mode", "grid")
 
       {:ok, view, _html} = live_isolated(conn, IndexTableLive, session: session)
 
-      # Cached images (for example after the browser's back button) can load before Alpine listens for `load`.
+      # A reload shows the cached image straight away instead of the initials until `load` fires.
       img = view |> element(~s(#source-card-#{source.id} img[alt="Artwork for Cached artwork"])) |> render()
-      assert img =~ "image_loaded = $el.complete"
-      assert img =~ "$el.naturalWidth"
-      assert img =~ ~s(x-on:load="image_loaded = true")
+      assert img =~ ~s(x-show="!image_failed")
+      assert img =~ ~s(x-on:error="image_failed = true")
+      # Images that failed before Alpine listened for `error` still get the fallback.
+      assert img =~ "image_failed = $el.complete"
+      assert img =~ "$el.naturalWidth === 0"
+
+      assert has_element?(
+               view,
+               ~s(#source-card-#{source.id} [data-artwork-fallback][x-show="image_failed"][x-cloak]),
+               "Artwork unavailable"
+             )
     end
   end
 
@@ -1237,18 +1245,23 @@ defmodule PinchflatWeb.Sources.SourceLive.IndexTableLiveTest do
       {:ok, view, _html} = live_isolated(conn, IndexTableLive, session: create_session())
       render_click(view, "toggle_select_all")
 
-      off = ~s(#selected-source-jobs button[phx-value-action="pause"])
-      on = ~s(#selected-source-jobs button[phx-value-action="resume"])
-      assert has_element?(view, off, "Disable Automatic Downloads")
-      assert has_element?(view, on, "Enable Automatic Downloads")
+      row = ~s(#selected-source-jobs [role="group"][aria-label="Automatic downloads for the selected sources"])
+      off = ~s(#{row} button[phx-value-action="pause"])
+      on = ~s(#{row} button[phx-value-action="resume"])
+      assert has_element?(view, row, "Automatic Downloads")
+      assert has_element?(view, off, "Off")
+      assert has_element?(view, on, "On")
+      refute render(view) =~ "Disable Automatic Downloads"
+      refute render(view) =~ "Enable Automatic Downloads"
 
       view |> element(off) |> render_click()
-      assert has_element?(view, ~s(#{off}[data-armed="true"]), "Disable Automatic Downloads for 1?")
+      assert has_element?(view, ~s(#{off}[data-armed="true"].theme-confirm-pending), "Off 1?")
       assert Repo.reload!(source).download_media
 
       ripen_armed(view)
       view |> element(off) |> render_click()
       refute Repo.reload!(source).download_media
+      assert has_element?(view, ~s(#{off}.theme-confirm-done))
 
       view |> element(on) |> render_click()
       ripen_armed(view)
@@ -1398,6 +1411,120 @@ defmodule PinchflatWeb.Sources.SourceLive.IndexTableLiveTest do
     end
   end
 
+  describe "phone selection toolbar" do
+    test "replaces the selection chips below md with icon buttons in order", %{conn: conn} do
+      source_fixture(custom_name: "Bar source")
+
+      {:ok, view, _html} = live_isolated(conn, IndexTableLive, session: create_session())
+
+      assert has_element?(view, ~s(#selected-source-actions[class*="max-md:hidden"]))
+      assert has_element?(view, ~s(#source-bulk-bar[data-bulk-bar][class*="md:hidden"]))
+
+      bar = render_element(view, "#source-bulk-bar")
+      order = ~w(bulk-bar-select bulk-bar-downloads bulk-bar-frequency bulk-bar-delete bulk-bar-more)
+      found = for [id] <- Regex.scan(~r/id="(bulk-bar-[a-z]+)"/, bar, capture: :all_but_first), id in order, do: id
+      assert found == order
+
+      assert has_element?(view, "#bulk-bar-select:not([disabled])", "Select")
+      assert has_element?(view, "#bulk-bar-downloads button[x-ref=trigger][disabled]", "Downloads")
+      assert has_element?(view, "#bulk-bar-frequency button[x-ref=trigger][disabled]", "Frequency")
+      assert has_element?(view, "#bulk-bar-delete[disabled]", "Delete")
+      assert has_element?(view, "#bulk-bar-more button[x-ref=trigger][disabled]", "More")
+    end
+
+    test "Select picks every source and then clears them, with the count on the button", %{conn: conn} do
+      source_fixture(custom_name: "First")
+      source_fixture(custom_name: "Second")
+
+      {:ok, view, _html} = live_isolated(conn, IndexTableLive, session: create_session())
+
+      click_element(view, "#bulk-bar-select")
+      assert has_element?(view, ~s(#bulk-bar-select[aria-pressed="true"]), "Clear")
+      assert has_element?(view, "#bulk-bar-select span.rounded-full", "2")
+      refute has_element?(view, "#bulk-bar-more button[x-ref=trigger][disabled]")
+
+      click_element(view, "#bulk-bar-select")
+      assert has_element?(view, ~s(#bulk-bar-select[aria-pressed="false"]), "Select")
+    end
+
+    test "the Downloads pop-up's large buttons need a second tap", %{conn: conn} do
+      source = source_fixture(custom_name: "Pausable", download_media: true)
+
+      {:ok, view, _html} = live_isolated(conn, IndexTableLive, session: create_session())
+      render_click(view, "toggle_select_all")
+
+      for action <- ["resume", "pause", "stop"] do
+        assert has_element?(view, ~s(#bulk-bar-downloads button#bulk-bar-#{action}.theme-bulk-switch))
+      end
+
+      click_element(view, "#bulk-bar-pause")
+      assert has_element?(view, ~s(#bulk-bar-pause.theme-confirm-pending[data-armed="true"]), "Pause 1?")
+      assert Repo.reload!(source).download_media
+
+      ripen_armed(view)
+      click_element(view, "#bulk-bar-pause")
+      refute Repo.reload!(source).download_media
+      assert has_element?(view, "#bulk-bar-pause.theme-confirm-done", "Paused")
+      assert has_element?(view, "#bulk-bar-downloads button[x-ref=trigger].text-theme-success", "Paused")
+    end
+
+    test "Delete opens the delete dialog for the selection", %{conn: conn} do
+      source = source_fixture(custom_name: "Doomed")
+
+      {:ok, view, _html} = live_isolated(conn, IndexTableLive, session: create_session())
+      render_click(view, "toggle_select_all")
+
+      click_element(view, "#bulk-bar-delete")
+      assert has_element?(view, "#delete-selected-sources-modal-title", "Delete Doomed?")
+      assert has_element?(view, "#delete-selected-sources input[name='source_ids[]'][value='#{source.id}']")
+    end
+
+    test "More holds Media Profile, Download Cutoff and the selection's other actions", %{conn: conn} do
+      current = media_profile_fixture(name: "Current")
+      target = media_profile_fixture(name: "Target")
+      first = source_fixture(custom_name: "First", media_profile_id: current.id)
+      second = source_fixture(custom_name: "Second", media_profile_id: current.id)
+
+      {:ok, view, _html} = live_isolated(conn, IndexTableLive, session: create_session())
+      render_click(view, "toggle_select_all")
+
+      more = render_element(view, "#bulk-bar-more")
+      assert more =~ "Media Profile"
+      assert more =~ "Download Cutoff"
+      assert more =~ "Automatic Downloads"
+      refute more =~ "Reconcile Files"
+
+      for id <- [first.id, second.id] do
+        assert has_element?(view, "#bulk-bar-cutoff input[name='source_ids[]'][value='#{id}']")
+      end
+
+      option = ~s(#bulk-bar-more button[phx-value-profile_id="#{target.id}"])
+      click_element(view, option)
+      assert has_element?(view, ~s(#{option}[data-armed="true"]), "Use Target for 2?")
+
+      ripen_armed(view)
+      click_element(view, option)
+      assert Repo.reload!(first).media_profile_id == target.id
+      assert has_element?(view, "#bulk-bar-more button[x-ref=trigger].text-theme-success")
+
+      job = ~s(#bulk-bar-more button[phx-value-action="force_index"])
+      click_element(view, job)
+      assert has_element?(view, ~s(#{job}[data-armed="true"]), "Force Index for 2?")
+    end
+
+    test "leaves Frequency and Download Cutoff off the Individual Videos tab", %{conn: conn} do
+      source_fixture(custom_name: "A video", collection_type: :video, index_frequency_minutes: 0)
+      session = Map.put(create_session(), "source_type", "videos")
+
+      {:ok, view, _html} = live_isolated(conn, IndexTableLive, session: session)
+
+      assert has_element?(view, ~s(#source-bulk-bar[class*="grid-cols-[repeat(3,minmax(0,1fr))_2.5rem]"]))
+      refute has_element?(view, "#bulk-bar-frequency")
+      refute has_element?(view, "#bulk-bar-cutoff")
+      refute render_element(view, "#bulk-bar-more") =~ "Download Cutoff"
+    end
+  end
+
   describe "source actions" do
     test "each source's More actions menu has the source page's actions", %{conn: conn} do
       busy = source_fixture(custom_name: "Busy")
@@ -1477,7 +1604,7 @@ defmodule PinchflatWeb.Sources.SourceLive.IndexTableLiveTest do
       refute has_element?(view, "#selected-source-jobs button[x-ref=trigger][disabled]")
     end
 
-    test "the selection's More actions only reconcile one source at a time", %{conn: conn} do
+    test "the selection's More actions only offer Reconcile Files for one source", %{conn: conn} do
       first = source_fixture(custom_name: "First")
       second = source_fixture(custom_name: "Second")
 
@@ -1487,7 +1614,7 @@ defmodule PinchflatWeb.Sources.SourceLive.IndexTableLiveTest do
       assert has_element?(view, ~s(#selected-source-jobs a[href="/reconciliation?source_id=#{first.id}"]))
 
       render_click(view, "toggle_source_selection", %{"id" => "#{second.id}"})
-      assert has_element?(view, "#selected-source-jobs button[disabled]", "One source at a time")
+      refute render_element(view, "#selected-source-jobs") =~ "Reconcile Files"
       refute has_element?(view, "#selected-source-jobs a[href^='/reconciliation']")
     end
 

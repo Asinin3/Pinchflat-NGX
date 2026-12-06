@@ -58,6 +58,7 @@ defmodule PinchflatWeb.PodcastControllerTest do
 
       assert conn.status == 200
       assert {"content-type", "image/jpeg; charset=utf-8"} in conn.resp_headers
+      assert {"cache-control", "private, max-age=3600"} in conn.resp_headers
       assert conn.resp_body == File.read!(source.metadata.poster_filepath)
     end
 

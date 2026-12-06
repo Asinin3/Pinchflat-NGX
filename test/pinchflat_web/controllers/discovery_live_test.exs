@@ -23,6 +23,12 @@ defmodule PinchflatWeb.DiscoveryLiveTest do
     assert html =~ "data-phx-session"
   end
 
+  test "links straight to the discovery settings", %{conn: conn} do
+    {:ok, view, _html} = live_isolated(conn, DiscoveryLive, session: %{})
+
+    assert has_element?(view, ~s(#discovery-status-panel a[href="/settings#settings-discovery"]), "Settings")
+  end
+
   test "renders the explicit disabled scheduled state", %{conn: conn} do
     assert {:ok, false} = Settings.set(channel_discovery_enabled: false)
 

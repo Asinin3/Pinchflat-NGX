@@ -582,9 +582,36 @@
     }
   }
 
+  /* Below md, lift toasts above the source list's selection toolbar. */
+  body:has([data-bulk-bar]) .theme-toast-stack {
+    @variant max-md {
+      bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.25rem);
+    }
+  }
+
+  /* The source list's selection toolbar below md: icon-over-label buttons held at the foot of the screen. */
+  .theme-bulk-bar {
+    @apply sticky bottom-0 z-20 grid items-stretch gap-0.5 border-t border-theme-outline/80 bg-theme-surface-3 px-1 pt-1 shadow-m3-2;
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+  }
+
+  .theme-bulk-bar-item {
+    @apply flex min-h-13 w-full flex-col items-center justify-center gap-0.5 rounded-m3-sm px-0.5 py-1 text-[0.6875rem] leading-tight font-medium whitespace-nowrap text-theme-on-surface transition hover:bg-theme-surface-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-primary focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-theme-on-surface-muted disabled:opacity-45 aria-expanded:bg-theme-primary/15 aria-expanded:text-theme-primary;
+  }
+
+  /* The large Resume, Pause and Stop buttons the toolbar's Downloads item opens. */
+  .theme-bulk-switch {
+    @apply flex h-19 w-19 flex-col items-center justify-center gap-1 rounded-m3-md border border-theme-outline bg-theme-surface text-[0.6875rem] font-medium text-theme-on-surface-muted transition hover:border-theme-outline-strong hover:bg-theme-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-primary disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
   /* A button waiting for its second click to confirm. */
   .theme-confirm-pending {
     @apply border-theme-warning bg-theme-warning/10 text-theme-warning hover:border-theme-warning hover:bg-theme-warning/15;
+  }
+
+  /* A confirmed button's brief done state, tinted rather than filled. */
+  .theme-confirm-done {
+    @apply border-theme-success bg-theme-success/10 text-theme-success hover:border-theme-success hover:bg-theme-success/15;
   }
 
   .theme-danger-panel {
