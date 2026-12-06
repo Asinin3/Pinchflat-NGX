@@ -1518,7 +1518,7 @@ defmodule PinchflatWeb.Sources.SourceLive.IndexTableLiveTest do
 
       {:ok, view, _html} = live_isolated(conn, IndexTableLive, session: session)
 
-      assert has_element?(view, ~s(#source-bulk-bar[class*="grid-cols-[repeat(3,minmax(0,1fr))_2.5rem]"]))
+      assert has_element?(view, ~s|#source-bulk-bar[class*="grid-cols-[repeat(3,minmax(0,1fr))_2.5rem]"]|)
       refute has_element?(view, "#bulk-bar-frequency")
       refute has_element?(view, "#bulk-bar-cutoff")
       refute render_element(view, "#bulk-bar-more") =~ "Download Cutoff"
