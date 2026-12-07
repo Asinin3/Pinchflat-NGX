@@ -585,21 +585,23 @@
   /* Keep the end of the page clear of the selection toolbar while it shows. */
   body:has([data-bulk-bar][data-active]) main {
     @variant max-md {
-      padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+      padding-bottom: 4rem;
     }
   }
 
   /* Below md, lift toasts above the source list's selection toolbar. */
   body:has([data-bulk-bar]) .theme-toast-stack {
     @variant max-md {
-      bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.25rem);
+      bottom: 5.25rem;
     }
   }
 
   /* The source list's selection toolbar below md: icon-over-label buttons pinned to the foot of the screen. */
   .theme-bulk-bar {
     @apply fixed inset-x-0 bottom-0 z-20 grid items-stretch gap-0.5 border-t border-theme-outline/80 bg-theme-surface-3 px-1 pt-1 shadow-m3-2;
-    padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+    /* No safe-area padding: the page doesn't extend under the system bars (no viewport-fit=cover), yet
+       Firefox on Android still reports a bottom inset, which left a gap under the buttons. */
+    padding-bottom: 0.25rem;
     /* Hidden until something is selected. Leaving waits 5s, so a result stays readable and a quick
        reselection doesn't bounce the bar; arriving is immediate. */
     translate: 0 110%;

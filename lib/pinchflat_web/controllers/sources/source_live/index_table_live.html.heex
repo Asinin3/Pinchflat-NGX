@@ -733,10 +733,7 @@
   data-active={MapSet.size(@selected_ids) > 0}
   class={[
     "theme-bulk-bar md:hidden",
-    if(@source_type == :videos,
-      do: "grid-cols-[repeat(3,minmax(0,1fr))_2.5rem]",
-      else: "grid-cols-[repeat(4,minmax(0,1fr))_2.5rem]"
-    )
+    if(@source_type == :videos, do: "grid-cols-4", else: "grid-cols-5")
   ]}
 >
   <button
