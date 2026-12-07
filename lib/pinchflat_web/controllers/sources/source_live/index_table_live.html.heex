@@ -553,7 +553,7 @@
                   if(MapSet.member?(@selected_ids, to_string(source.id)),
                     do: "bg-theme-primary text-theme-on-primary shadow-m3-2 ring-2 ring-theme-scrim/70",
                     else:
-                      "border-2 border-theme-on-surface/90 bg-theme-scrim/50 opacity-0 ring-2 ring-theme-scrim/70 group-hover:opacity-100 focus-visible:opacity-100 max-sm:opacity-100"
+                      "border-2 border-theme-on-surface/90 bg-theme-scrim/50 opacity-0 ring-2 ring-theme-scrim/70 group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
                   )
                 ]}
                 aria-pressed={to_string(MapSet.member?(@selected_ids, to_string(source.id)))}
@@ -722,13 +722,16 @@
 </.tabbed_layout>
 
 <%!-- Below md the selection actions sit in a toolbar held at the bottom of the screen. Outside the tabs,
-     whose scrolling wrapper would otherwise hold it in place. --%>
+     whose scrolling wrapper would otherwise hold it in place. It slides up while anything is selected and
+     back down a few seconds after the selection empties (see .theme-bulk-bar). --%>
+<% everything_selected = everything_selected?(@selected_ids, @sources, @total_record_count) %>
 <div
   :if={@tab_record_count > 0 or @search_term != nil}
   id="source-bulk-bar"
   role="group"
   aria-label="Actions for selected sources"
   data-bulk-bar
+  data-active={MapSet.size(@selected_ids) > 0}
   class={[
     "theme-bulk-bar -mx-5 -mb-5 mt-4 rounded-b-m3-lg sm:-mx-7.5 md:hidden",
     if(@source_type == :videos,
@@ -741,16 +744,17 @@
     id="bulk-bar-select"
     type="button"
     class={["theme-bulk-bar-item", MapSet.size(@selected_ids) > 0 && "text-theme-primary"]}
-    aria-pressed={to_string(MapSet.size(@selected_ids) > 0)}
-    aria-label={selection_toggle_label(@selected_ids, @total_record_count)}
+    aria-pressed={to_string(everything_selected)}
+    aria-label={
+      if everything_selected,
+        do: selection_toggle_label(@selected_ids, @total_record_count),
+        else: "Select all #{source_type_noun(@source_type)}"
+    }
     disabled={@sources == []}
-    phx-click="toggle_selection"
+    phx-click="toggle_bar_selection"
   >
     <span class="relative inline-flex">
-      <.icon
-        name={if MapSet.size(@selected_ids) > 0, do: "hero-x-mark", else: "hero-check-circle"}
-        class="h-6 w-6"
-      />
+      <.icon name={if everything_selected, do: "hero-x-mark", else: "hero-check-circle"} class="h-6 w-6" />
       <span
         :if={MapSet.size(@selected_ids) > 0}
         class="absolute -top-1.5 left-4 min-w-4.5 rounded-full bg-theme-primary px-1 text-center text-[0.625rem] leading-4.5 font-semibold text-theme-on-primary"
@@ -758,7 +762,7 @@
         {MapSet.size(@selected_ids)}
       </span>
     </span>
-    <span>{if MapSet.size(@selected_ids) > 0, do: "Clear", else: "Select"}</span>
+    <span>{if everything_selected, do: "Clear", else: "All"}</span>
   </button>
 
   <% downloads_done = List.keyfind(bulk_switches(), @done_action, 0) %>

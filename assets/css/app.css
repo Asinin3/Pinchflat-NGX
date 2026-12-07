@@ -593,6 +593,32 @@
   .theme-bulk-bar {
     @apply sticky bottom-0 z-20 grid items-stretch gap-0.5 border-t border-theme-outline/80 bg-theme-surface-3 px-1 pt-1 shadow-m3-2;
     padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+    /* Hidden until something is selected. Leaving waits 5s, so a result stays readable and a quick
+       reselection doesn't bounce the bar; arriving is immediate. */
+    translate: 0 110%;
+    visibility: hidden;
+    transition:
+      translate 200ms ease-in 5s,
+      visibility 0s linear 5.2s;
+  }
+
+  .theme-bulk-bar[data-active] {
+    translate: 0 0;
+    visibility: visible;
+    transition:
+      translate 200ms ease-out,
+      visibility 0s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .theme-bulk-bar,
+    .theme-bulk-bar[data-active] {
+      transition-property: visibility;
+    }
+
+    .theme-bulk-bar {
+      translate: 0 0;
+    }
   }
 
   .theme-bulk-bar-item {

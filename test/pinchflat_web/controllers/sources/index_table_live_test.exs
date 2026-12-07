@@ -1425,18 +1425,34 @@ defmodule PinchflatWeb.Sources.SourceLive.IndexTableLiveTest do
       found = for [id] <- Regex.scan(~r/id="(bulk-bar-[a-z]+)"/, bar, capture: :all_but_first), id in order, do: id
       assert found == order
 
-      assert has_element?(view, "#bulk-bar-select:not([disabled])", "Select")
+      assert has_element?(view, "#bulk-bar-select:not([disabled])", "All")
       assert has_element?(view, "#bulk-bar-downloads button[x-ref=trigger][disabled]", "Downloads")
       assert has_element?(view, "#bulk-bar-frequency button[x-ref=trigger][disabled]", "Frequency")
       assert has_element?(view, "#bulk-bar-delete[disabled]", "Delete")
       assert has_element?(view, "#bulk-bar-more button[x-ref=trigger][disabled]", "More")
     end
 
-    test "Select picks every source and then clears them, with the count on the button", %{conn: conn} do
-      source_fixture(custom_name: "First")
+    test "stays hidden until something is selected", %{conn: conn} do
+      source = source_fixture(custom_name: "Lonely")
+
+      {:ok, view, _html} = live_isolated(conn, IndexTableLive, session: create_session())
+      refute has_element?(view, "#source-bulk-bar[data-active]")
+
+      render_click(view, "toggle_source_selection", %{"id" => to_string(source.id)})
+      assert has_element?(view, "#source-bulk-bar[data-active]")
+
+      render_click(view, "toggle_source_selection", %{"id" => to_string(source.id)})
+      refute has_element?(view, "#source-bulk-bar[data-active]")
+    end
+
+    test "All selects every source, then Clear empties the selection", %{conn: conn} do
+      first = source_fixture(custom_name: "First")
       source_fixture(custom_name: "Second")
 
       {:ok, view, _html} = live_isolated(conn, IndexTableLive, session: create_session())
+      render_click(view, "toggle_source_selection", %{"id" => to_string(first.id)})
+      assert has_element?(view, ~s(#bulk-bar-select[aria-pressed="false"]), "All")
+      assert has_element?(view, "#bulk-bar-select span.rounded-full", "1")
 
       click_element(view, "#bulk-bar-select")
       assert has_element?(view, ~s(#bulk-bar-select[aria-pressed="true"]), "Clear")
@@ -1444,7 +1460,8 @@ defmodule PinchflatWeb.Sources.SourceLive.IndexTableLiveTest do
       refute has_element?(view, "#bulk-bar-more button[x-ref=trigger][disabled]")
 
       click_element(view, "#bulk-bar-select")
-      assert has_element?(view, ~s(#bulk-bar-select[aria-pressed="false"]), "Select")
+      assert has_element?(view, ~s(#bulk-bar-select[aria-pressed="false"]), "All")
+      refute has_element?(view, "#source-bulk-bar[data-active]")
     end
 
     test "the Downloads pop-up's large buttons need a second tap", %{conn: conn} do

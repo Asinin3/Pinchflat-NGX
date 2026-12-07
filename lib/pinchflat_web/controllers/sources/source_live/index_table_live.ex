@@ -1157,6 +1157,13 @@ defmodule PinchflatWeb.Sources.SourceLive.IndexTableLive do
     if MapSet.size(assigns.selected_ids) > 0, do: clear_selection(socket), else: select_all(socket)
   end
 
+  # The phone toolbar's All/Clear button: Clear once everything it could select is selected.
+  def handle_event("toggle_bar_selection", _params, %{assigns: assigns} = socket) do
+    if everything_selected?(assigns.selected_ids, assigns.sources, assigns.total_record_count),
+      do: clear_selection(socket),
+      else: select_all(socket)
+  end
+
   def handle_event("toggle_select_all", _params, %{assigns: assigns} = socket) do
     if all_selected?(assigns.selected_ids, assigns.total_record_count),
       do: clear_selection(socket),
@@ -1585,6 +1592,11 @@ defmodule PinchflatWeb.Sources.SourceLive.IndexTableLive do
 
   # Selected ids only ever come from the current tab and search, so a full count means all of them.
   defp all_selected?(selected_ids, total), do: total > 0 and MapSet.size(selected_ids) >= total
+
+  # Above the selection limit, select all only takes the page, so a full page counts as everything.
+  defp everything_selected?(selected_ids, sources, total) do
+    all_selected?(selected_ids, total) or (total > selection_limit() and page_selected?(sources, selected_ids))
+  end
 
   defp page_selected?([], _selected_ids), do: false
   defp page_selected?(sources, selected_ids), do: Enum.all?(sources, &MapSet.member?(selected_ids, to_string(&1.id)))
