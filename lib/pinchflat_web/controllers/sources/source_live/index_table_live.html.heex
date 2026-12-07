@@ -721,9 +721,8 @@
   </:tab_append>
 </.tabbed_layout>
 
-<%!-- Below md the selection actions sit in a toolbar held at the bottom of the screen. Outside the tabs,
-     whose scrolling wrapper would otherwise hold it in place. It slides up while anything is selected and
-     back down a few seconds after the selection empties (see .theme-bulk-bar). --%>
+<%!-- Below md the selection actions sit in a toolbar pinned to the bottom of the screen. It slides up while
+     anything is selected and back down a few seconds after the selection empties (see .theme-bulk-bar). --%>
 <% everything_selected = everything_selected?(@selected_ids, @sources, @total_record_count) %>
 <div
   :if={@tab_record_count > 0 or @search_term != nil}
@@ -733,7 +732,7 @@
   data-bulk-bar
   data-active={MapSet.size(@selected_ids) > 0}
   class={[
-    "theme-bulk-bar -mx-5 -mb-5 mt-4 rounded-b-m3-lg sm:-mx-7.5 md:hidden",
+    "theme-bulk-bar md:hidden",
     if(@source_type == :videos,
       do: "grid-cols-[repeat(3,minmax(0,1fr))_2.5rem]",
       else: "grid-cols-[repeat(4,minmax(0,1fr))_2.5rem]"

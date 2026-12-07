@@ -397,10 +397,11 @@ defmodule PinchflatWeb.CustomComponents.ButtonComponents do
           : { top: (rect.bottom + gap) + 'px', ...side, maxHeight: Math.min(480, below) + 'px' };
         dropdownOpen = !dropdownOpen;
         const opened = menuStyle;
-        requestAnimationFrame(() => {
+        // The menu may not have laid out on the first frame; try a few more before giving up.
+        const place = (tries) => requestAnimationFrame(() => {
           if (!dropdownOpen || menuStyle !== opened) return;
           const menu = $refs.menu.getBoundingClientRect();
-          if (menu.width === 0) return;
+          if (menu.width === 0) return tries > 0 && place(tries - 1);
           const width = document.documentElement.clientWidth;
           const { left, right, ...rest } = menuStyle;
           if (align === 'center') {
@@ -409,6 +410,7 @@ defmodule PinchflatWeb.CustomComponents.ButtonComponents do
           } else if (menu.left < 16) menuStyle = { ...rest, left: '16px' };
           else if (menu.right > width - 16) menuStyle = { ...rest, right: '16px' };
         });
+        place(5);
       "
       class={
         cond do
